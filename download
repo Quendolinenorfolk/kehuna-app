@@ -1,0 +1,588 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+/* ══════════════════════════════════════════════════════════
+   KEHUNA STONES AND SENSES — PWA
+   Design adapted from kehuna.at (light, clean, natural)
+   Features: Gallery, Detail, Wishlist, Contact, AI Chat, Inventory
+   ══════════════════════════════════════════════════════════ */
+
+/* ──────────── CATEGORIES (matching kehuna.at) ──────────── */
+const CATEGORIES = [
+  "Amethystdrusen", "Bergkristalle", "Trommelsteine",
+  "Mineralien", "Edelsteinschmuck", "Wellness & Steine"
+];
+
+/* ──────────── BIRTH MONTH STONES ──────────── */
+const BIRTH_STONES = {
+  "Januar": { stone: "Granat", wirkung: "Lebensenergie, Mut und Durchhaltevermögen" },
+  "Februar": { stone: "Amethyst", wirkung: "Innere Ruhe, Klarheit und spirituelle Entwicklung" },
+  "März": { stone: "Aquamarin", wirkung: "Kommunikation, Gelassenheit und Reinheit" },
+  "April": { stone: "Bergkristall", wirkung: "Klarheit, Energie und Harmonie" },
+  "Mai": { stone: "Smaragd", wirkung: "Liebe, Regeneration und Herzöffnung" },
+  "Juni": { stone: "Mondstein", wirkung: "Intuition, Weiblichkeit und Neuanfang" },
+  "Juli": { stone: "Rubin", wirkung: "Leidenschaft, Vitalität und Herzenskraft" },
+  "August": { stone: "Peridot", wirkung: "Freude, Leichtigkeit und innere Reinigung" },
+  "September": { stone: "Saphir", wirkung: "Weisheit, Treue und geistige Klarheit" },
+  "Oktober": { stone: "Turmalin", wirkung: "Schutz, Kreativität und Erdung" },
+  "November": { stone: "Citrin", wirkung: "Optimismus, Selbstvertrauen und Fülle" },
+  "Dezember": { stone: "Tansanit", wirkung: "Transformation, Erkenntnis und Bewusstsein" },
+};
+
+/* ──────────── STONE EFFECTS DATABASE ──────────── */
+const STONE_EFFECTS = {
+  "Schutz": ["Turmalin", "Obsidian", "Schungit", "Hämatit", "Labradorit"],
+  "Liebe": ["Rosenquarz", "Rhodonit", "Rhodochrosit", "Morganit", "Smaragd"],
+  "Energie": ["Bergkristall", "Citrin", "Karneol", "Pyrit", "Rubin"],
+  "Ruhe": ["Amethyst", "Lepidolith", "Fluorit", "Aquamarin", "Larimar"],
+  "Kreativität": ["Karneol", "Opal", "Mondstein", "Achat", "Turmalin"],
+  "Erdung": ["Hämatit", "Obsidian", "Rauchquarz", "Jaspis", "Mookait"],
+  "Heilung": ["Malachit", "Chrysokoll", "Fluorit", "Aventurin", "Sugilith"],
+  "Klarheit": ["Bergkristall", "Fluorit", "Saphir", "Labradorit", "Sodalith"],
+};
+
+/* ──────────── INITIAL INVENTORY (JSON-based) ──────────── */
+const DEFAULT_INVENTORY = [
+  { id: 1, name: "Amethyst Drusenstück Uruguay", category: "Amethystdrusen", price: 69, color: "Violett", origin: "Uruguay", hardness: 7, weight: "340g", description: "Natürliche Kristallkunst aus Uruguay. Tiefviolette Kristallspitzen mit perfekter Bildung – ein eindrucksvolles Schaustück.", img: "https://images.unsplash.com/photo-1576500674477-912e4fad8eb4?w=600&q=80", inStock: true },
+  { id: 2, name: "Grüner Fluorit Stufe", category: "Mineralien", price: 199, color: "Grün", origin: "China", hardness: 4, weight: "520g", description: "Leuchtend grüner Fluorit mit phantastischer Zonierung. Ein exquisites Exemplar aus der Provinz Hunan.", img: "https://images.unsplash.com/photo-1519554318711-aaf73b38c2de?w=600&q=80", inStock: true },
+  { id: 3, name: "Mookait Freeform", category: "Mineralien", price: 79, color: "Multicolor", origin: "Australien", hardness: 7, weight: "280g", description: "Wunderschöne Mookait Freeform mit Standfläche. Die warmen Erd- und Rottöne machen jeden Stein zu einem Unikat.", img: "https://images.unsplash.com/photo-1599707367785-8f089c409a5d?w=600&q=80", inStock: true },
+  { id: 4, name: "Lemurischer Saatkristall", category: "Bergkristalle", price: 49, color: "Transparent", origin: "Brasilien", hardness: 7, weight: "85g", description: "Lemurischer Saatkristall mit feinen horizontalen Rillen – Schlüssel zu uraltem Wissen.", img: "https://images.unsplash.com/photo-1608042314453-ae338d80c427?w=600&q=80", inStock: true },
+  { id: 5, name: "Citrin Naturkristall", category: "Bergkristalle", price: 19.90, color: "Gold", origin: "Brasilien", hardness: 7, weight: "45g", description: "Natürlicher Citrin-Kristall mit warmem Goldton. Der Stein des Optimismus und der Lebensfreude.", img: "https://images.unsplash.com/photo-1518133910546-b6c2fb7d79e3?w=600&q=80", inStock: true },
+  { id: 6, name: "Chrysokoll Kugel", category: "Mineralien", price: 47, color: "Blau-Grün", origin: "Peru", hardness: 2.5, weight: "190g", description: "Handpolierte Chrysokoll-Kugel in sanftem Blaugrün – ein Stein der Kommunikation und Harmonie.", img: "https://images.unsplash.com/photo-1602751584552-8ba73aad10e1?w=600&q=80", inStock: true },
+  { id: 7, name: "Bergkristall Laserkristall", category: "Bergkristalle", price: 69, color: "Transparent", origin: "Brasilien", hardness: 7, weight: "120g", description: "Langer, schlanker Bergkristall-Laserkristall mit perfekter Spitze. Ideal zur Energiearbeit.", img: "https://images.unsplash.com/photo-1608042314453-ae338d80c427?w=600&q=80", inStock: true },
+  { id: 8, name: "Amethyst Armband 8mm", category: "Edelsteinschmuck", price: 10, color: "Violett", origin: "Brasilien", hardness: 7, weight: "18g", description: "Elastisches Amethyst-Kugelarmband mit 8mm Perlen. Fördert innere Ruhe und Klarheit.", img: "https://images.unsplash.com/photo-1603344797033-f0f4f587ab60?w=600&q=80", inStock: true },
+  { id: 9, name: "Amethyst-Donut 30mm", category: "Edelsteinschmuck", price: 16, color: "Violett", origin: "Brasilien", hardness: 7, weight: "12g", description: "Klassischer Amethyst-Donut-Anhänger, 30mm Durchmesser. Vielseitig tragbar an Kette oder Lederband.", img: "https://images.unsplash.com/photo-1576500674477-912e4fad8eb4?w=600&q=80", inStock: true },
+  { id: 10, name: "Phantomquarz Spitze", category: "Bergkristalle", price: 15, color: "Transparent", origin: "Brasilien", hardness: 7, weight: "35g", description: "Bergkristall mit sichtbarem Phantom im Inneren – ein faszinierendes Zeugnis des Kristallwachstums.", img: "https://images.unsplash.com/photo-1608042314453-ae338d80c427?w=600&q=80", inStock: true },
+  { id: 11, name: "Rauchquarz mit Rutilen", category: "Bergkristalle", price: 39, color: "Braun", origin: "Brasilien", hardness: 7, weight: "95g", description: "Rauchquarz durchzogen von goldenen Rutilnadeln. Erdung trifft auf Lichtenergie.", img: "https://images.unsplash.com/photo-1599707367785-8f089c409a5d?w=600&q=80", inStock: true },
+  { id: 12, name: "Rosenquarz Herz", category: "Wellness & Steine", price: 22, color: "Rosa", origin: "Madagaskar", hardness: 7, weight: "65g", description: "Handgeschliffenes Rosenquarz-Herz. Der Stein der bedingungslosen Liebe und des Mitgefühls.", img: "https://images.unsplash.com/photo-1603344797033-f0f4f587ab60?w=600&q=80", inStock: true },
+];
+
+/* ══════════════ MAIN APP COMPONENT ══════════════ */
+export default function KehunaApp() {
+  const [page, setPage] = useState("gallery");
+  const [selectedStone, setSelectedStone] = useState(null);
+  const [wishlist, setWishlist] = useState([]);
+  const [inventory, setInventory] = useState(DEFAULT_INVENTORY);
+  const [filters, setFilters] = useState({ category: "Alle", color: "Alle", priceRange: 0, search: "" });
+  const [showChat, setShowChat] = useState(false);
+  const [chatMessages, setChatMessages] = useState([
+    { from: "bot", text: "Willkommen bei Kehuna! 🔮 Ich helfe dir gerne, den richtigen Stein zu finden. Du kannst mich nach deinem Geburtsstein fragen oder mir sagen, welche Wirkung du suchst (z.B. Schutz, Liebe, Ruhe, Energie …)" }
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [contactForm, setContactForm] = useState({ name: "", email: "", phone: "", message: "", stone: "" });
+  const [formSubmitted, setFormSubmitted] = useState(false);
+  const [showInventoryPanel, setShowInventoryPanel] = useState(false);
+  const [newStone, setNewStone] = useState({ name: "", category: "Mineralien", price: "", color: "", origin: "", hardness: "", weight: "", description: "", img: "", inStock: true });
+  const [showMobileNav, setShowMobileNav] = useState(false);
+  const chatEndRef = useRef(null);
+  const [inventoryJson, setInventoryJson] = useState("");
+  const [showJsonImport, setShowJsonImport] = useState(false);
+
+  const COLORS = [...new Set(inventory.map(s => s.color))].sort();
+  const PRICE_RANGES = [
+    { label: "Alle Preise", min: 0, max: Infinity },
+    { label: "Unter € 20", min: 0, max: 19.99 },
+    { label: "€ 20 – 70", min: 20, max: 70 },
+    { label: "Über € 70", min: 70.01, max: Infinity },
+  ];
+
+  useEffect(() => {
+    if (chatEndRef.current) chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
+
+  const toggleWishlist = (id) => setWishlist(p => p.includes(id) ? p.filter(i => i !== id) : [...p, id]);
+  const nav = (p) => { setPage(p); setShowMobileNav(false); window.scrollTo(0, 0); };
+  const openDetail = (s) => { setSelectedStone(s); setPage("detail"); window.scrollTo(0, 0); };
+  const openContactFor = (name = "") => { setContactForm(f => ({ ...f, stone: name })); setPage("contact"); window.scrollTo(0, 0); };
+
+  /* ──── Chat Logic ──── */
+  const processChat = useCallback((msg) => {
+    const lower = msg.toLowerCase();
+    const months = Object.keys(BIRTH_STONES);
+    const foundMonth = months.find(m => lower.includes(m.toLowerCase()));
+
+    if (foundMonth) {
+      const bs = BIRTH_STONES[foundMonth];
+      return `Dein Geburtsstein für ${foundMonth} ist **${bs.stone}**! ✨\n\nWirkung: ${bs.wirkung}\n\nSchau gerne in unserer Kollektion nach ${bs.stone}-Produkten!`;
+    }
+
+    const effects = Object.keys(STONE_EFFECTS);
+    const foundEffect = effects.find(e => lower.includes(e.toLowerCase()));
+
+    if (foundEffect) {
+      const stones = STONE_EFFECTS[foundEffect];
+      return `Für **${foundEffect}** empfehle ich dir diese Steine:\n\n${stones.map(s => `• ${s}`).join("\n")}\n\nSoll ich dir mehr über einen bestimmten Stein erzählen?`;
+    }
+
+    if (lower.includes("geburt") || lower.includes("sternzeichen") || lower.includes("monat")) {
+      return "In welchem Monat bist du geboren? Sag mir einfach den Monat und ich nenne dir deinen Geburtsstein! 🌟";
+    }
+
+    if (lower.includes("hallo") || lower.includes("hi") || lower.includes("servus") || lower.includes("grüß")) {
+      return "Hallo! Schön, dass du da bist! 😊 Wie kann ich dir helfen? Ich kann dir deinen Geburtsstein verraten oder Steine nach Wirkung empfehlen (z.B. Schutz, Liebe, Ruhe, Heilung, Kreativität …)";
+    }
+
+    return "Ich kann dir bei folgenden Themen helfen:\n\n• **Geburtsstein**: Nenne mir deinen Geburtsmonat\n• **Wirkung**: Frage nach Schutz, Liebe, Energie, Ruhe, Kreativität, Erdung, Heilung oder Klarheit\n\nOder besuche unseren Shop auf kehuna.at!";
+  }, []);
+
+  const sendChat = () => {
+    if (!chatInput.trim()) return;
+    const userMsg = chatInput.trim();
+    setChatMessages(prev => [...prev, { from: "user", text: userMsg }]);
+    setChatInput("");
+    setTimeout(() => {
+      setChatMessages(prev => [...prev, { from: "bot", text: processChat(userMsg) }]);
+    }, 600);
+  };
+
+  /* ──── Inventory Management ──── */
+  const addStone = () => {
+    if (!newStone.name || !newStone.price) return;
+    const stone = { ...newStone, id: Date.now(), price: parseFloat(newStone.price), hardness: parseFloat(newStone.hardness) || 0 };
+    setInventory(prev => [stone, ...prev]);
+    setNewStone({ name: "", category: "Mineralien", price: "", color: "", origin: "", hardness: "", weight: "", description: "", img: "", inStock: true });
+  };
+
+  const removeStone = (id) => setInventory(prev => prev.filter(s => s.id !== id));
+
+  const exportInventory = () => {
+    const json = JSON.stringify(inventory, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "kehuna-inventory.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importInventory = () => {
+    try {
+      const parsed = JSON.parse(inventoryJson);
+      if (Array.isArray(parsed)) {
+        setInventory(parsed);
+        setShowJsonImport(false);
+        setInventoryJson("");
+      }
+    } catch { alert("Ungültiges JSON-Format"); }
+  };
+
+  /* ──── Filtered Stones ──── */
+  const filtered = inventory.filter(s => {
+    const range = PRICE_RANGES[filters.priceRange];
+    return (filters.category === "Alle" || s.category === filters.category)
+      && (filters.color === "Alle" || s.color === filters.color)
+      && (s.price >= range.min && s.price <= range.max)
+      && (filters.search === "" || s.name.toLowerCase().includes(filters.search.toLowerCase()) || s.origin.toLowerCase().includes(filters.search.toLowerCase()));
+  });
+
+  const wishlistStones = inventory.filter(s => wishlist.includes(s.id));
+
+  /* ══════════════ COLORS / THEME ══════════════ */
+  const C = {
+    bg: "#F7F5F2",
+    bgWhite: "#FFFFFF",
+    bgWarm: "#F0ECE6",
+    text: "#2C2825",
+    textMuted: "#7A746D",
+    textLight: "#A09890",
+    accent: "#6B5B4E",
+    accentHover: "#5A4A3E",
+    border: "#E5E0D8",
+    borderLight: "#EDE9E3",
+    highlight: "#D4A853",
+    chatBg: "#FDFCFA",
+    success: "#5B8A5E",
+    danger: "#C45B5B",
+  };
+
+  /* ══════════════ RENDER ══════════════ */
+  const inputStyle = { width: "100%", padding: "12px 14px", border: `1px solid ${C.border}`, borderRadius: "6px", fontSize: "14px", fontFamily: "inherit", color: C.text, background: C.bgWhite, outline: "none", boxSizing: "border-box", transition: "border-color 0.2s" };
+  const labelStyle = { display: "block", fontSize: "12px", fontWeight: 600, color: C.textMuted, letterSpacing: "0.5px", marginBottom: "6px", textTransform: "uppercase" };
+  const btnPrimary = { background: C.accent, color: "#fff", border: "none", padding: "12px 28px", borderRadius: "6px", fontSize: "14px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s", letterSpacing: "0.3px" };
+  const btnOutline = { background: "transparent", color: C.accent, border: `1.5px solid ${C.accent}`, padding: "11px 28px", borderRadius: "6px", fontSize: "14px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s" };
+
+  return (
+    <div style={{ fontFamily: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif", background: C.bg, color: C.text, minHeight: "100vh" }}>
+      <style>{`
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        ::selection { background: #D4A85340; }
+        .k-card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+        .k-card:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,0,0,0.08); }
+        .k-card:hover .k-card-img { transform: scale(1.04); }
+        .k-card-img { transition: transform 0.5s ease; }
+        .k-nav-link { position: relative; }
+        .k-nav-link::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 1.5px; background: #6B5B4E; transition: width 0.3s; }
+        .k-nav-link:hover::after, .k-nav-link.active::after { width: 100%; }
+        .k-input:focus { border-color: #6B5B4E !important; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .k-card { animation: slideUp 0.4s ease both; }
+        .k-card:nth-child(2) { animation-delay: 0.05s; }
+        .k-card:nth-child(3) { animation-delay: 0.1s; }
+        .k-card:nth-child(4) { animation-delay: 0.15s; }
+        @media (max-width: 768px) {
+          .k-desktop-nav { display: none !important; }
+          .k-mobile-btn { display: flex !important; }
+          .k-detail-grid { grid-template-columns: 1fr !important; }
+          .k-filter-bar { flex-direction: column; align-items: stretch !important; }
+          .k-stat-grid { grid-template-columns: 1fr 1fr !important; }
+        }
+        @media (min-width: 769px) {
+          .k-mobile-btn { display: none !important; }
+          .k-mobile-menu { display: none !important; }
+        }
+        .chat-msg b, .chat-msg strong { font-weight: 700; }
+      `}</style>
+
+      {/* ═══════ HEADER ═══════ */}
+      <header style={{ background: C.bgWhite, borderBottom: `1px solid ${C.borderLight}`, position: "sticky", top: 0, zIndex: 100 }}>
+        <div style={{ background: C.accent, color: "#fff", textAlign: "center", padding: "6px 16px", fontSize: "12px", letterSpacing: "0.5px" }}>
+          Versandkostenfrei ab € 30 innerhalb Österreichs
+        </div>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 20px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
+          <button onClick={() => nav("gallery")} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, padding: 0 }}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="1.3"><polygon points="12 2 22 8.5 12 22 2 8.5" /><line x1="2" y1="8.5" x2="22" y2="8.5" /><line x1="12" y1="2" x2="7" y2="8.5" /><line x1="12" y1="2" x2="17" y2="8.5" /><line x1="7" y1="8.5" x2="12" y2="22" /><line x1="17" y1="8.5" x2="12" y2="22" /></svg>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: C.text, letterSpacing: "1px" }}>Kehuna</div>
+              <div style={{ fontSize: 10, color: C.textMuted, letterSpacing: "1.5px", textTransform: "uppercase", marginTop: -1 }}>Stones and Senses</div>
+            </div>
+          </button>
+          <nav className="k-desktop-nav" style={{ display: "flex", gap: 28, alignItems: "center" }}>
+            {[
+              { key: "gallery", label: "Kollektion" },
+              { key: "wishlist", label: `Wunschliste${wishlist.length ? ` (${wishlist.length})` : ""}` },
+              { key: "contact", label: "Kontakt" },
+            ].map(n => (
+              <button key={n.key} className={`k-nav-link ${page === n.key ? "active" : ""}`}
+                style={{ background: "none", border: "none", color: page === n.key ? C.accent : C.textMuted, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", letterSpacing: "0.3px", padding: "4px 0" }}
+                onClick={() => n.key === "contact" ? openContactFor() : nav(n.key)}>{n.label}</button>
+            ))}
+            <button onClick={() => setShowInventoryPanel(!showInventoryPanel)} style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 12px", fontSize: 12, color: C.textMuted, cursor: "pointer", fontFamily: "inherit" }} title="Inventar verwalten">
+              ⚙ Inventar
+            </button>
+          </nav>
+          <button className="k-mobile-btn" onClick={() => setShowMobileNav(!showMobileNav)} style={{ background: "none", border: "none", cursor: "pointer", padding: 8 }}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="1.5"><path d={showMobileNav ? "M18 6L6 18M6 6l12 12" : "M3 12h18M3 6h18M3 18h18"} /></svg>
+          </button>
+        </div>
+        {showMobileNav && (
+          <div className="k-mobile-menu" style={{ padding: "12px 20px 16px", borderTop: `1px solid ${C.borderLight}`, display: "flex", flexDirection: "column", gap: 10 }}>
+            <button style={{ background: "none", border: "none", textAlign: "left", padding: "8px 0", fontSize: 14, color: C.text, cursor: "pointer", fontFamily: "inherit" }} onClick={() => nav("gallery")}>Kollektion</button>
+            <button style={{ background: "none", border: "none", textAlign: "left", padding: "8px 0", fontSize: 14, color: C.text, cursor: "pointer", fontFamily: "inherit" }} onClick={() => nav("wishlist")}>Wunschliste ({wishlist.length})</button>
+            <button style={{ background: "none", border: "none", textAlign: "left", padding: "8px 0", fontSize: 14, color: C.text, cursor: "pointer", fontFamily: "inherit" }} onClick={() => openContactFor()}>Kontakt</button>
+            <button style={{ background: "none", border: "none", textAlign: "left", padding: "8px 0", fontSize: 14, color: C.textMuted, cursor: "pointer", fontFamily: "inherit" }} onClick={() => { setShowInventoryPanel(true); setShowMobileNav(false); }}>⚙ Inventar</button>
+          </div>
+        )}
+      </header>
+
+      {/* ═══════ INVENTORY PANEL (Slide-in) ═══════ */}
+      {showInventoryPanel && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 200, display: "flex", justifyContent: "flex-end" }}>
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.3)" }} onClick={() => setShowInventoryPanel(false)} />
+          <div style={{ position: "relative", width: "100%", maxWidth: 480, background: C.bgWhite, height: "100%", overflowY: "auto", padding: "24px 20px", boxShadow: "-4px 0 20px rgba(0,0,0,0.1)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+              <h2 style={{ fontSize: 20, fontWeight: 700 }}>Inventar verwalten</h2>
+              <button onClick={() => setShowInventoryPanel(false)} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: C.textMuted }}>✕</button>
+            </div>
+
+            <div style={{ background: C.bgWarm, borderRadius: 8, padding: 16, marginBottom: 20 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, color: C.accent }}>Neues Fundstück hinzufügen</h3>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div style={{ gridColumn: "1 / -1" }}><input className="k-input" style={inputStyle} placeholder="Name *" value={newStone.name} onChange={e => setNewStone(s => ({ ...s, name: e.target.value }))} /></div>
+                <select className="k-input" style={{ ...inputStyle, cursor: "pointer" }} value={newStone.category} onChange={e => setNewStone(s => ({ ...s, category: e.target.value }))}>
+                  {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                </select>
+                <input className="k-input" style={inputStyle} placeholder="Preis (€) *" type="number" value={newStone.price} onChange={e => setNewStone(s => ({ ...s, price: e.target.value }))} />
+                <input className="k-input" style={inputStyle} placeholder="Farbe" value={newStone.color} onChange={e => setNewStone(s => ({ ...s, color: e.target.value }))} />
+                <input className="k-input" style={inputStyle} placeholder="Herkunft" value={newStone.origin} onChange={e => setNewStone(s => ({ ...s, origin: e.target.value }))} />
+                <input className="k-input" style={inputStyle} placeholder="Härtegrad" type="number" step="0.5" value={newStone.hardness} onChange={e => setNewStone(s => ({ ...s, hardness: e.target.value }))} />
+                <input className="k-input" style={inputStyle} placeholder="Gewicht" value={newStone.weight} onChange={e => setNewStone(s => ({ ...s, weight: e.target.value }))} />
+                <div style={{ gridColumn: "1 / -1" }}><input className="k-input" style={inputStyle} placeholder="Bild-URL" value={newStone.img} onChange={e => setNewStone(s => ({ ...s, img: e.target.value }))} /></div>
+                <div style={{ gridColumn: "1 / -1" }}><textarea className="k-input" style={{ ...inputStyle, minHeight: 70, resize: "vertical" }} placeholder="Beschreibung" value={newStone.description} onChange={e => setNewStone(s => ({ ...s, description: e.target.value }))} /></div>
+              </div>
+              <button onClick={addStone} style={{ ...btnPrimary, marginTop: 12, width: "100%" }}>+ Hinzufügen</button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+              <button onClick={exportInventory} style={{ ...btnOutline, flex: 1, fontSize: 12, padding: "8px 12px" }}>📥 JSON Export</button>
+              <button onClick={() => setShowJsonImport(!showJsonImport)} style={{ ...btnOutline, flex: 1, fontSize: 12, padding: "8px 12px" }}>📤 JSON Import</button>
+            </div>
+            {showJsonImport && (
+              <div style={{ marginBottom: 16 }}>
+                <textarea className="k-input" style={{ ...inputStyle, minHeight: 100, fontFamily: "monospace", fontSize: 12 }} placeholder='JSON-Array einfügen …' value={inventoryJson} onChange={e => setInventoryJson(e.target.value)} />
+                <button onClick={importInventory} style={{ ...btnPrimary, marginTop: 8, width: "100%", fontSize: 12 }}>Importieren</button>
+              </div>
+            )}
+
+            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 10 }}>{inventory.length} Produkte</div>
+            {inventory.map(s => (
+              <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: `1px solid ${C.borderLight}` }}>
+                <div style={{ width: 44, height: 44, borderRadius: 6, overflow: "hidden", flexShrink: 0, background: C.bgWarm }}>
+                  {s.img && <img src={s.img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</div>
+                  <div style={{ fontSize: 12, color: C.textMuted }}>{s.category} · € {s.price.toFixed(2)}</div>
+                </div>
+                <button onClick={() => removeStone(s.id)} style={{ background: "none", border: "none", color: C.danger, cursor: "pointer", fontSize: 16, padding: 4 }} title="Entfernen">✕</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════ GALLERY ═══════ */}
+      {page === "gallery" && (
+        <main style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 20px 80px" }}>
+          <div style={{ background: C.bgWarm, borderRadius: 12, padding: "48px 32px", textAlign: "center", marginBottom: 40 }}>
+            <h1 style={{ fontSize: 32, fontWeight: 300, letterSpacing: "2px", marginBottom: 8 }}>Willkommen bei Kehuna</h1>
+            <p style={{ fontSize: 14, color: C.textMuted, letterSpacing: "2px", textTransform: "uppercase" }}>Stones and Senses · Edelsteine & Mineralien aus Österreich</p>
+          </div>
+
+          <div className="k-filter-bar" style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 28, alignItems: "center" }}>
+            <input className="k-input" style={{ ...inputStyle, maxWidth: 220, background: C.bgWhite }} placeholder="Suchen …" value={filters.search} onChange={e => setFilters(f => ({ ...f, search: e.target.value }))} />
+            <select className="k-input" style={{ ...inputStyle, maxWidth: 180, cursor: "pointer" }} value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}>
+              <option value="Alle">Alle Kategorien</option>
+              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select className="k-input" style={{ ...inputStyle, maxWidth: 160, cursor: "pointer" }} value={filters.color} onChange={e => setFilters(f => ({ ...f, color: e.target.value }))}>
+              <option value="Alle">Alle Farben</option>
+              {COLORS.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select className="k-input" style={{ ...inputStyle, maxWidth: 160, cursor: "pointer" }} value={filters.priceRange} onChange={e => setFilters(f => ({ ...f, priceRange: +e.target.value }))}>
+              {PRICE_RANGES.map((r, i) => <option key={i} value={i}>{r.label}</option>)}
+            </select>
+          </div>
+
+          <div style={{ fontSize: 13, color: C.textMuted, marginBottom: 16 }}>
+            {filtered.length} {filtered.length === 1 ? "Produkt" : "Produkte"}
+          </div>
+
+          {filtered.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "60px 20px", color: C.textMuted }}>Keine Produkte gefunden.</div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
+              {filtered.map(s => (
+                <div key={s.id} className="k-card" style={{ background: C.bgWhite, borderRadius: 10, overflow: "hidden", cursor: "pointer", border: `1px solid ${C.borderLight}` }} onClick={() => openDetail(s)}>
+                  <div style={{ position: "relative", overflow: "hidden", height: 260, background: C.bgWarm }}>
+                    <img className="k-card-img" src={s.img} alt={s.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" />
+                    <button onClick={e => { e.stopPropagation(); toggleWishlist(s.id); }}
+                      style={{ position: "absolute", top: 10, right: 10, background: "rgba(255,255,255,0.9)", border: "none", borderRadius: "50%", width: 34, height: 34, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(0,0,0,0.1)" }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill={wishlist.includes(s.id) ? C.danger : "none"} stroke={wishlist.includes(s.id) ? C.danger : C.textMuted} strokeWidth="2">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                      </svg>
+                    </button>
+                    {!s.inStock && (
+                      <div style={{ position: "absolute", bottom: 10, left: 10, background: C.danger, color: "#fff", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 4 }}>Vergriffen</div>
+                    )}
+                  </div>
+                  <div style={{ padding: "14px 16px 16px" }}>
+                    <div style={{ fontSize: 11, color: C.textLight, textTransform: "uppercase", letterSpacing: "1px", marginBottom: 4 }}>{s.category}</div>
+                    <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8, lineHeight: 1.3 }}>{s.name}</div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: 16, fontWeight: 700, color: C.accent }}>€ {s.price.toFixed(2).replace(".", ",")} EUR</span>
+                      {s.origin && <span style={{ fontSize: 11, color: C.textLight }}>{s.origin}</span>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* ═══════ DETAIL ═══════ */}
+      {page === "detail" && selectedStone && (() => {
+        const s = selectedStone;
+        return (
+          <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px 80px" }}>
+            <button onClick={() => nav("gallery")} style={{ ...btnOutline, fontSize: 13, padding: "8px 20px", marginBottom: 28, borderColor: C.border, color: C.textMuted }}>← Zurück</button>
+            <div className="k-detail-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40, alignItems: "start" }}>
+              <div style={{ borderRadius: 10, overflow: "hidden", background: C.bgWarm }}>
+                <img src={s.img} alt={s.name} style={{ width: "100%", height: "auto", minHeight: 350, objectFit: "cover", display: "block" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: C.textLight, textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: 8 }}>{s.category}</div>
+                <h1 style={{ fontSize: 28, fontWeight: 300, letterSpacing: "1px", marginBottom: 8, lineHeight: 1.2 }}>{s.name}</h1>
+                <div style={{ fontSize: 24, fontWeight: 700, color: C.accent, marginBottom: 20 }}>€ {s.price.toFixed(2).replace(".", ",")} EUR</div>
+                <p style={{ fontSize: 15, lineHeight: 1.7, color: C.textMuted, marginBottom: 24 }}>{s.description}</p>
+
+                <div className="k-stat-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 24 }}>
+                  {[
+                    { l: "Herkunft", v: s.origin || "–" },
+                    { l: "Härte", v: s.hardness || "–" },
+                    { l: "Farbe", v: s.color || "–" },
+                    { l: "Gewicht", v: s.weight || "–" },
+                  ].map((x, i) => (
+                    <div key={i} style={{ background: C.bgWarm, borderRadius: 8, padding: "12px 14px" }}>
+                      <div style={{ fontSize: 10, color: C.textLight, textTransform: "uppercase", letterSpacing: "1px", marginBottom: 4 }}>{x.l}</div>
+                      <div style={{ fontSize: 15, fontWeight: 600 }}>{x.v}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  <button style={btnPrimary} onClick={() => openContactFor(s.name)}>Kaufanfrage senden</button>
+                  <button style={btnOutline} onClick={() => toggleWishlist(s.id)}>
+                    {wishlist.includes(s.id) ? "♥ Auf der Wunschliste" : "♡ Zur Wunschliste"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </main>
+        );
+      })()}
+
+      {/* ═══════ WISHLIST ═══════ */}
+      {page === "wishlist" && (
+        <main style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 20px 80px" }}>
+          <h1 style={{ fontSize: 28, fontWeight: 300, letterSpacing: "1.5px", textAlign: "center", marginBottom: 8 }}>Wunschliste</h1>
+          <p style={{ textAlign: "center", color: C.textMuted, fontSize: 13, marginBottom: 32 }}>{wishlistStones.length} {wishlistStones.length === 1 ? "Stück" : "Stücke"} ausgewählt</p>
+          {wishlistStones.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "60px 20px" }}>
+              <div style={{ fontSize: 40, marginBottom: 16, opacity: 0.3 }}>♡</div>
+              <p style={{ color: C.textMuted, marginBottom: 20 }}>Deine Wunschliste ist noch leer.</p>
+              <button style={btnPrimary} onClick={() => nav("gallery")}>Kollektion entdecken</button>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
+              {wishlistStones.map(s => (
+                <div key={s.id} className="k-card" style={{ background: C.bgWhite, borderRadius: 10, overflow: "hidden", cursor: "pointer", border: `1px solid ${C.borderLight}` }} onClick={() => openDetail(s)}>
+                  <div style={{ overflow: "hidden", height: 220, background: C.bgWarm }}>
+                    <img className="k-card-img" src={s.img} alt={s.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  </div>
+                  <div style={{ padding: "14px 16px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 2 }}>{s.name}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: C.accent }}>€ {s.price.toFixed(2).replace(".", ",")} EUR</div>
+                    </div>
+                    <button onClick={e => { e.stopPropagation(); toggleWishlist(s.id); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: C.danger }}>✕</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* ═══════ CONTACT ═══════ */}
+      {page === "contact" && (
+        <main style={{ maxWidth: 560, margin: "0 auto", padding: "32px 20px 80px" }}>
+          <h1 style={{ fontSize: 28, fontWeight: 300, letterSpacing: "1.5px", textAlign: "center", marginBottom: 8 }}>Kontakt</h1>
+          <p style={{ textAlign: "center", color: C.textMuted, fontSize: 13, marginBottom: 32 }}>Kaufanfragen & Beratung</p>
+          {formSubmitted ? (
+            <div style={{ textAlign: "center", padding: "48px 20px", background: C.bgWhite, borderRadius: 10, border: `1px solid ${C.borderLight}` }}>
+              <div style={{ width: 48, height: 48, borderRadius: "50%", background: C.success, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 22, marginBottom: 16 }}>✓</div>
+              <h2 style={{ fontSize: 20, fontWeight: 400, marginBottom: 8 }}>Vielen Dank!</h2>
+              <p style={{ color: C.textMuted, fontSize: 14 }}>Wir melden uns in Kürze bei dir.</p>
+            </div>
+          ) : (
+            <div style={{ background: C.bgWhite, borderRadius: 10, padding: 24, border: `1px solid ${C.borderLight}` }}>
+              {contactForm.stone && (
+                <div style={{ background: C.bgWarm, borderRadius: 8, padding: "12px 16px", marginBottom: 20, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 20 }}>💎</span>
+                  <div>
+                    <div style={{ fontSize: 11, color: C.textLight, textTransform: "uppercase", letterSpacing: "1px" }}>Anfrage zu</div>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{contactForm.stone}</div>
+                  </div>
+                </div>
+              )}
+              {[
+                { key: "name", label: "Name *", type: "text", ph: "Dein vollständiger Name" },
+                { key: "email", label: "E-Mail *", type: "email", ph: "deine@email.at" },
+                { key: "phone", label: "Telefon", type: "tel", ph: "+43 …" },
+              ].map(f => (
+                <div key={f.key} style={{ marginBottom: 16 }}>
+                  <label style={labelStyle}>{f.label}</label>
+                  <input className="k-input" type={f.type} style={inputStyle} placeholder={f.ph}
+                    value={contactForm[f.key]} onChange={e => setContactForm(c => ({ ...c, [f.key]: e.target.value }))} />
+                </div>
+              ))}
+              <div style={{ marginBottom: 20 }}>
+                <label style={labelStyle}>Nachricht *</label>
+                <textarea className="k-input" style={{ ...inputStyle, minHeight: 110, resize: "vertical" }} placeholder="Deine Anfrage oder Wünsche …"
+                  value={contactForm.message} onChange={e => setContactForm(c => ({ ...c, message: e.target.value }))} />
+              </div>
+              <button style={{ ...btnPrimary, width: "100%" }} onClick={() => {
+                if (contactForm.name && contactForm.email && contactForm.message) {
+                  setFormSubmitted(true);
+                  setTimeout(() => { setFormSubmitted(false); setContactForm({ name: "", email: "", phone: "", message: "", stone: "" }); nav("gallery"); }, 3000);
+                }
+              }}>Anfrage absenden</button>
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* ═══════ CHAT BUBBLE ═══════ */}
+      <div style={{ position: "fixed", bottom: 20, right: 20, zIndex: 150 }}>
+        {showChat && (
+          <div style={{ width: 360, maxWidth: "calc(100vw - 40px)", height: 460, background: C.bgWhite, borderRadius: 14, boxShadow: "0 8px 40px rgba(0,0,0,0.15)", display: "flex", flexDirection: "column", overflow: "hidden", border: `1px solid ${C.borderLight}`, marginBottom: 12 }}>
+            <div style={{ background: C.accent, color: "#fff", padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Kehuna Berater</div>
+                <div style={{ fontSize: 11, opacity: 0.85 }}>Finde deinen Stein</div>
+              </div>
+              <button onClick={() => setShowChat(false)} style={{ background: "none", border: "none", color: "#fff", fontSize: 18, cursor: "pointer" }}>✕</button>
+            </div>
+            <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+              {chatMessages.map((m, i) => (
+                <div key={i} style={{ alignSelf: m.from === "user" ? "flex-end" : "flex-start", maxWidth: "85%" }}>
+                  <div className="chat-msg" style={{
+                    background: m.from === "user" ? C.accent : C.bgWarm,
+                    color: m.from === "user" ? "#fff" : C.text,
+                    padding: "10px 14px", borderRadius: 12,
+                    borderBottomRightRadius: m.from === "user" ? 4 : 12,
+                    borderBottomLeftRadius: m.from === "bot" ? 4 : 12,
+                    fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-line"
+                  }}>
+                    {m.text.split("**").map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}
+                  </div>
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+            <div style={{ padding: "10px 14px", borderTop: `1px solid ${C.borderLight}`, display: "flex", gap: 8 }}>
+              <input className="k-input" style={{ ...inputStyle, flex: 1, fontSize: 13 }} placeholder="z.B. 'Februar' oder 'Schutz' …"
+                value={chatInput} onChange={e => setChatInput(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && sendChat()} />
+              <button onClick={sendChat} style={{ ...btnPrimary, padding: "10px 16px", borderRadius: 8, fontSize: 13 }}>→</button>
+            </div>
+          </div>
+        )}
+        <button onClick={() => setShowChat(!showChat)}
+          style={{ width: 56, height: 56, borderRadius: "50%", background: C.accent, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 16px rgba(107,91,78,0.35)", marginLeft: "auto", transition: "transform 0.2s" }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.5">
+            {showChat
+              ? <path d="M18 6L6 18M6 6l12 12" />
+              : <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M8 10h.01M12 10h.01M16 10h.01" /></>
+            }
+          </svg>
+        </button>
+      </div>
+
+      {/* ═══════ FOOTER ═══════ */}
+      <footer style={{ background: C.bgWhite, borderTop: `1px solid ${C.borderLight}`, padding: "32px 20px 24px" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 24, marginBottom: 24 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>Kehuna</div>
+              <div style={{ fontSize: 12, color: C.textMuted }}>Stones and Senses</div>
+              <div style={{ fontSize: 12, color: C.textMuted }}>Edelsteine & Mineralien aus Österreich</div>
+            </div>
+            <div style={{ display: "flex", gap: 20 }}>
+              <a href="https://www.facebook.com/kehuna.stones.and.senses/" target="_blank" rel="noreferrer" style={{ color: C.textMuted, textDecoration: "none", fontSize: 13 }}>Facebook</a>
+              <a href="https://www.instagram.com/kehuna_stones_and_senses/" target="_blank" rel="noreferrer" style={{ color: C.textMuted, textDecoration: "none", fontSize: 13 }}>Instagram</a>
+              <a href="https://www.kehuna.at" target="_blank" rel="noreferrer" style={{ color: C.textMuted, textDecoration: "none", fontSize: 13 }}>kehuna.at</a>
+            </div>
+          </div>
+          <div style={{ borderTop: `1px solid ${C.borderLight}`, paddingTop: 16, display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, fontSize: 11, color: C.textLight }}>
+            <span>© {new Date().getFullYear()} Kehuna Stones and Senses</span>
+            <div style={{ display: "flex", gap: 16 }}>
+              <span>Datenschutz</span><span>Impressum</span><span>AGB</span><span>Versand</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

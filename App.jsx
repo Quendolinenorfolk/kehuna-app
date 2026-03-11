@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#6B5B4E" stroke-width="1.3"><polygon points="12 2 22 8.5 12 22 2 8.5"/><line x1="2" y1="8.5" x2="22" y2="8.5"/><line x1="12" y1="2" x2="7" y2="8.5"/><line x1="12" y1="2" x2="17" y2="8.5"/><line x1="7" y1="8.5" x2="12" y2="22"/><line x1="17" y1="8.5" x2="12" y2="22"/></svg>
